@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Anotações de falta</title>
+<meta name="claude:search" content="Lista de produtos em falta para uma empresa. Permite adicionar produto com categoria, foto, quantidade e data, filtrar por categoria e dar baixa quando chegar. Visual de etiquetas de prateleira.">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#e9edf0;--card:#fff;--ink:#14273a;--mut:#566879;--line:#c5cfd7;--yel:#ffc414;--on:#14273a;--red:#b3261e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1a24;--card:#192836;--ink:#eaf0f5;--mut:#9db0c0;--line:#324759;--red:#ff8a80;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0f1a24;--card:#192836;--ink:#eaf0f5;--mut:#9db0c0;--line:#324759;--red:#ff8a80;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Barlow,sans-serif}
+main{max-width:960px;margin:auto;padding:16px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font:700 2.1rem/1 'Barlow Condensed',sans-serif;margin:0}
+button,input,select{font:inherit;color:inherit;border:1px solid var(--line);border-radius:6px;background:var(--card);padding:9px 12px}
+button{cursor:pointer;font-weight:600}
+:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.main{background:var(--yel);color:var(--on);border-color:var(--yel)}
+#aviso,.mut{color:var(--mut)}
+#busca{width:100%;margin-top:10px}
+#abas{display:flex;gap:6px}
+#abas button{flex:1}
+#abas [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#limpar{color:var(--red);margin-bottom:12px}
+#filtros{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+#filtros button{padding:5px 12px;font-weight:500}
+#filtros [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+article{background:var(--card);border-radius:8px;overflow:hidden;border-top:8px solid var(--yel);display:flex;flex-direction:column}
+article img{width:100%;height:150px;object-fit:cover}
+article div{padding:10px 12px;flex:1}
+h2{font:700 1.9rem/1.1 'Barlow Condensed',sans-serif;margin:0 0 4px;overflow-wrap:anywhere}
+header{background:var(--yel);color:var(--on);padding:12px;border-radius:10px;margin-bottom:12px}
+header .main{background:var(--on);color:var(--yel);border-color:var(--on)}
+.marca{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#logoBox{margin:0;cursor:pointer;border:2px dashed currentColor;border-radius:8px;min-width:72px;min-height:52px;display:flex;align-items:center;justify-content:center;padding:4px;font-size:.85rem}
+#logoBox.tem{border:0;background:#fff}
+#logoBox img{max-height:52px;max-width:140px;display:block}
+#logoBox input{position:absolute;opacity:0;width:1px;height:1px}
+#logoBox:focus-within{outline:3px solid var(--on)}
+.qtd{font:700 2rem/1.2 'Barlow Condensed',sans-serif}
+article footer{display:flex;gap:6px;padding:0 12px 12px}
+article footer button{flex:1}
+dialog{background:var(--card);color:var(--ink);border:0;border-radius:10px;width:min(420px,94vw);padding:18px}
+dialog::backdrop{background:#0009}
+label{display:block;margin-bottom:10px;font-weight:500}
+label input,label select{display:block;width:100%;margin-top:3px}
+.acoes{display:flex;gap:8px;justify-content:flex-end}
+#erro{color:var(--red)}
+</style>
+</head>
+<body>
+<main>
+<header><div class="marca"><label id="logoBox" title="Enviar ou trocar a logo"><img id="logoImg" alt="Logo da empresa" hidden><span id="logoTxt">+ Sua logo</span><input id="logo" type="file" accept="image/*" disabled></label><h1>Anotações de falta</h1></div><button class="main" id="novo" disabled>+ Adicionar</button></header>
+<p id="aviso" role="status">Carregando…</p>
+<nav id="abas" aria-label="Listas"><button id="abaFalta"></button><button id="abaFeitos"></button></nav>
+<input id="busca" type="search" placeholder="Buscar produto" aria-label="Buscar produto">
+<nav id="filtros" aria-label="Categorias"></nav>
+<button id="limpar" hidden>Apagar tudo</button>
+<section id="lista"></section>
+</main>
+<dialog id="dlg">
+<form id="form">
+<label>Produto<input id="nome" required maxlength="100"></label>
+<label>Categoria<select id="cat" required></select></label>
+<label>Quantidade<input id="qtd" type="number" min="0" step="1" value="1" required></label>
+<label>Data do lançamento<input id="data" type="date" required></label>
+<label>Foto (opcional)<input id="foto" type="file" accept="image/*"></label>
+<p id="erro" role="alert"></p>
+<div class="acoes"><button type="button" id="cancelar">Cancelar</button><button class="main" id="salvar">Salvar produto</button></div>
+</form>
+</dialog>
+<script>
+const CATS=['Hidráulica','Elétrica','Ferramentas','Pintura','EPIs','Iluminação','Parafusos','Produtos químicos','Sprays','Banheiro','Produtos do lar','Selantes','Outros'];
+const $=id=>document.getElementById(id);
+let itens=[],filtro='Todos',aba=false,editando=null,col=null;
+const daAba=()=>itens.filter(i=>!!i.feito===aba);
+const el=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt!=null)e.textContent=txt;if(cls)e.className=cls;return e};
+CATS.forEach(c=>$('cat').append(new Option(c,c)));
+
+function desenhar(){
+  const base=daAba(),nf=itens.filter(i=>i.feito).length;
+  $('abaFalta').textContent='Em falta ('+(itens.length-nf)+')';
+  $('abaFeitos').textContent='Pedidos feitos ('+nf+')';
+  $('abaFalta').setAttribute('aria-pressed',!aba);$('abaFeitos').setAttribute('aria-pressed',aba);
+  $('limpar').hidden=!aba||!nf;
+  $('filtros').replaceChildren(...['Todos',...CATS].map(c=>{
+    const n=c==='Todos'?base.length:base.filter(i=>i.cat===c).length;
+    const b=el('button',n?c+' ('+n+')':c);b.setAttribute('aria-pressed',c===filtro);
+    b.onclick=()=>{filtro=c;desenhar()};return b;
+  }));
+  const q=$('busca').value.trim().toLowerCase();
+  const vis=base.filter(i=>(filtro==='Todos'||i.cat===filtro)&&String(i.nome).toLowerCase().includes(q))
+    .sort((a,b)=>String(b.data).localeCompare(String(a.data)));
+  $('lista').replaceChildren(...vis.map(cartao));
+  if(!vis.length)$('lista').append(el('p',base.length?'Nenhum produto neste filtro.':aba?'Nenhum pedido feito por enquanto.':'Nenhuma falta anotada. Toque em “+ Adicionar” quando notar um produto acabando.','mut'));
+}
+function cartao(i){
+  const a=el('article'),d=el('div'),f=el('footer');
+  if(String(i.foto).startsWith('data:image/')){const img=el('img');img.src=i.foto;img.alt=i.nome;a.append(img)}
+  d.append(el('h2',i.nome),el('span',i.cat,'mut'),el('div',i.qtd+' un.','qtd'),el('span','Lançado em '+String(i.data).split('-').reverse().join('/'),'mut'));
+  d.children[2].style.padding='4px 0';
+  const ed=el('button','Editar'),rotulo=i.feito?'Voltar para falta':'Pedido feito',ok=el('button',rotulo);
+  ed.onclick=()=>abrir(i);
+  ok.onclick=async()=>{
+    ok.disabled=true;
+    const {id,...o}=i;
+    try{await gravar(id,{...o,feito:!i.feito})}catch(e){ok.disabled=false;$('aviso').textContent='Não foi possível mover o produto. Verifique sua permissão.'}
+  };
+  const del=el('button','Excluir');del.style.color='var(--red)';
+  del.onclick=async()=>{
+    if(!del.dataset.c){del.dataset.c=1;del.textContent='Confirmar';setTimeout(()=>{delete del.dataset.c;del.textContent='Excluir'},4000);return}
+    del.disabled=true;
+    try{await remover(i.id)}catch(e){del.disabled=false;$('aviso').textContent='Não foi possível excluir. Verifique sua permissão.'}
+  };
+  f.style.flexWrap='wrap';
+  f.append(ed,ok,del);a.append(d,f);return a;
+}
+function abrir(i){
+  editando=i||null;$('form').reset();$('erro').textContent='';
+  const h=new Date();h.setMinutes(h.getMinutes()-h.getTimezoneOffset());
+  $('data').value=i?i.data:h.toISOString().slice(0,10);
+  if(i){$('nome').value=i.nome;$('cat').value=i.cat;$('qtd').value=i.qtd}
+  else if(filtro!=='Todos')$('cat').value=filtro;
+  $('dlg').showModal();
+}
+const CORES=[['Amarelo','#ffc414','#14273a'],['Azul','#1d5fbf','#ffffff'],['Verde','#1f7a4d','#ffffff'],['Vermelho','#b8322a','#ffffff'],['Grafite','#3d4752','#ffffff']];
+let marca={cor:'Amarelo',logo:''},colCfg=null;
+function pintar(){
+  const c=CORES.find(c=>c[0]===marca.cor)||CORES[0],s=document.documentElement.style;
+  s.setProperty('--yel',c[1]);s.setProperty('--on',c[2]);
+  const tem=String(marca.logo).startsWith('data:image/');
+  if(tem)$('logoImg').src=marca.logo;
+  $('logoImg').hidden=!tem;$('logoTxt').hidden=tem;$('logoBox').classList.toggle('tem',tem);
+}
+async function salvarMarca(m){
+  const antes=marca;marca={...marca,...m};pintar();
+  try{if(colCfg)await colCfg.doc('marca').set(marca);else localStorage.setItem('marca',JSON.stringify(marca))}
+  catch(e){marca=antes;pintar();$('aviso').textContent='Não foi possível salvar a logo.'}
+}
+const liberarMarca=()=>{$('logo').disabled=false};
+$('logo').onchange=async()=>{
+  const f=$('logo').files[0];if(!f)return;
+  try{
+    const img=await createImageBitmap(f),c=document.createElement('canvas'),k=Math.min(1,280/Math.max(img.width,img.height));
+    c.width=img.width*k;c.height=img.height*k;c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    await salvarMarca({logo:c.toDataURL('image/webp',.85)});
+  }catch(e){$('aviso').textContent='Não consegui abrir essa imagem. Tente um arquivo PNG ou JPG.'}
+  $('logo').value='';
+};
+async function reduzir(file){
+  const img=await createImageBitmap(file),c=document.createElement('canvas');
+  const k=Math.min(1,600/Math.max(img.width,img.height));
+  c.width=img.width*k;c.height=img.height*k;
+  c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+  return c.toDataURL('image/jpeg',.7);
+}
+function local(){try{localStorage.setItem('faltas',JSON.stringify(itens))}catch(e){throw e}desenhar()}
+async function gravar(id,o){
+  if(col)return col.doc(id).set(o);
+  const antes=itens;itens=[...itens.filter(i=>i.id!==id),{id,...o}];
+  try{local()}catch(e){itens=antes;throw e}
+}
+async function remover(id){
+  if(col)return col.doc(id).delete();
+  itens=itens.filter(i=>i.id!==id);local();
+}
+$('form').onsubmit=async e=>{
+  e.preventDefault();
+  if(!$('nome').value.trim()){$('erro').textContent='Escreva o nome do produto.';return}
+  $('salvar').disabled=true;
+  try{
+    const file=$('foto').files[0];
+    await gravar(editando?editando.id:'p'+Date.now()+Math.random().toString(36).slice(2,7),{
+      nome:$('nome').value.trim(),cat:$('cat').value,qtd:Number($('qtd').value),data:$('data').value,
+      foto:file?await reduzir(file):(editando?.foto||''),feito:!!editando?.feito});
+    if(!editando){aba=false;desenhar()}
+    $('dlg').close();
+  }catch(err){$('erro').textContent='Não foi possível salvar. Tente outra foto ou verifique sua permissão.'}
+  $('salvar').disabled=false;
+};
+$('novo').onclick=()=>abrir();
+$('cancelar').onclick=()=>$('dlg').close();
+$('busca').oninput=desenhar;
+$('abaFalta').onclick=()=>{aba=false;filtro='Todos';desenhar()};
+$('abaFeitos').onclick=()=>{aba=true;filtro='Todos';desenhar()};
+$('limpar').onclick=async()=>{
+  const b=$('limpar');
+  if(!b.dataset.c){b.dataset.c=1;b.textContent='Toque de novo para apagar todos os pedidos feitos';setTimeout(()=>{delete b.dataset.c;b.textContent='Apagar tudo'},4000);return}
+  delete b.dataset.c;b.textContent='Apagando…';b.disabled=true;
+  try{for(const i of itens.filter(i=>i.feito))await remover(i.id)}
+  catch(e){$('aviso').textContent='Não foi possível apagar tudo. Verifique sua permissão.'}
+  b.textContent='Apagar tudo';b.disabled=false;
+};
+
+(async()=>{
+  let db=null;
+  try{db=await window.claude?.use('db')}catch(e){}
+  if(db){
+    col=db.collection('faltas');
+    colCfg=db.collection('config');
+    colCfg.onSnapshot(s=>{const d=s.docs.find(d=>d.id==='marca');if(d)marca={...marca,...d.data()};pintar();liberarMarca()},()=>{});
+    col.onSnapshot(s=>{
+      itens=s.docs.map(d=>({...d.data(),id:d.id}));
+      $('aviso').textContent='Lista compartilhada com quem tem acesso ao app.';
+      $('novo').disabled=false;desenhar();
+    },()=>{$('aviso').textContent='Não foi possível carregar a lista. Abra o app novamente.'});
+  }else{
+    try{itens=JSON.parse(localStorage.getItem('faltas'))||[]}catch(e){}
+    $('aviso').textContent='Modo local: a lista fica somente neste aparelho.';
+    try{marca={...marca,...JSON.parse(localStorage.getItem('marca'))}}catch(e){}
+    pintar();liberarMarca();
+    $('novo').disabled=false;desenhar();
+  }
+})();
+</script>
+</body>
+</html>
